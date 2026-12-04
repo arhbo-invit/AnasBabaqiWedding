@@ -114,10 +114,42 @@
   }));
 
   /* ---------------- Google Sheet API (Apps Script web app) ---------------- */
-  function api(params) {
-    if (!C.sheetApi || !guestId) return Promise.resolve(null);
-    const url = C.sheetApi + (C.sheetApi.includes("?") ? "&" : "?") + new URLSearchParams({ g: guestId, ...params });
-    return fetch(url, { redirect: "follow" }).then((r) => r.json()).catch(() => null);
+  const DEBUG = params.get("debug") === "1";
+  const dbg = (msg) => {
+    if (!DEBUG) return;
+    let box = $("#dbg");
+    if (!box) { box = document.createElement("pre"); box.id = "dbg"; box.dir = "ltr";
+      box.style.cssText = "position:fixed;z-index:99;left:8px;right:8px;bottom:8px;max-height:40vh;overflow:auto;margin:0;padding:10px;font:12px/1.5 monospace;background:rgba(0,0,0,.8);color:#9f9;border-radius:10px;white-space:pre-wrap";
+      document.body.appendChild(box); }
+    box.textContent += msg + "\n";
+  };
+  dbg(`sheetApi: ${C.sheetApi ? "SET" : "EMPTY ← add it in config.js"}\ng (code): ${guestId || "(none in link)"}\nn (name): ${guestName || "(none in link)"}`);
+
+  const apiUrl = (q) => C.sheetApi + (C.sheetApi.includes("?") ? "&" : "?") + new URLSearchParams({ g: guestId, ...q });
+  function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]); }
+  // JSONP fallback for in-app browsers / blockers that refuse cross-site fetch
+  function jsonp(q) {
+    return new Promise((resolve, reject) => {
+      const cb = "__wed" + Date.now() + Math.floor(Math.random() * 1e4);
+      const s = document.createElement("script");
+      const done = (v, err) => { delete window[cb]; s.remove(); err ? reject(err) : resolve(v); };
+      window[cb] = (data) => done(data);
+      s.onerror = () => done(null, new Error("jsonp failed"));
+      s.src = apiUrl({ ...q, callback: cb });
+      document.head.appendChild(s);
+      setTimeout(() => window[cb] && done(null, new Error("jsonp timeout")), 15000);
+    });
+  }
+  async function api(q) {
+    if (!C.sheetApi || !guestId) return null;
+    try {
+      const r = await withTimeout(fetch(apiUrl(q), { redirect: "follow", cache: "no-store" }), 12000);
+      const j = await r.json(); dbg(`${q.action} (fetch) → ${JSON.stringify(j)}`); return j;
+    } catch (e) {
+      dbg(`${q.action} fetch failed: ${e.message} → trying JSONP`);
+      try { const j = await jsonp(q); dbg(`${q.action} (jsonp) → ${JSON.stringify(j)}`); return j; }
+      catch (e2) { dbg(`${q.action} jsonp failed: ${e2.message}`); return null; }
+    }
   }
 
   /* ---------------- RSVP slider ---------------- */
@@ -251,9 +283,13 @@
     const k = "wedding-opened:" + guestId;
     const first = !safe(() => sessionStorage.getItem(k));   // count once per visit, not on every refresh
     api({ action: first ? "open" : "guest" }).then((res) => {
-      if (!res || !res.ok) { if (!guestName) setGuest(""); return; }
+      if (!res || !res.ok) {
+        dbg(res ? "code not found in column A of the Guests sheet" : "could not reach the sheet");
+        if (!guestName) setGuest("");
+        return;
+      }
       if (first) safe(() => sessionStorage.setItem(k, "1"));
-      if (res.name && !guestName) setGuest(res.name);
+      if (res.name) setGuest(res.name);          // the sheet is the source of truth for the name
       // answered before on another device? show their letter
       if (!saved && res.chance !== "" && res.chance != null && !isNaN(+res.chance)) {
         range.value = +res.chance; updateMeter();

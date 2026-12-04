@@ -60,7 +60,10 @@ function setup() {
 
 /* ---------- قائمة "الزفاف" أعلى الشيت ---------- */
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu("الزفاف").addItem("إنشاء الروابط للضيوف الجدد", "generate").addToUi();
+  SpreadsheetApp.getUi().createMenu("الزفاف")
+    .addItem("إنشاء الروابط للضيوف الجدد", "generate")
+    .addItem("إعادة إنشاء كل الروابط (بعد تغيير رابط الموقع)", "regenerateAll")
+    .addToUi();
 }
 
 // 0551234567 / 551234567 / 00966... → 966551234567
@@ -90,8 +93,15 @@ function short_(url) {
 }
 
 /* ---------- الزر: رمز + رابط + واتساب لكل ضيف ---------- */
-function generate() {
+function regenerateAll() { generate(true); }   // يعيد بناء الروابط للجميع (الرموز تبقى كما هي)
+
+function generate(rebuildAll) {
+  rebuildAll = rebuildAll === true;
   const ui = SpreadsheetApp.getUi(), s = sh_();
+  if (!/^https:\/\//.test(SITE_URL) || SITE_URL.indexOf("YOUR-SITE-URL") !== -1) {
+    ui.alert("عدّل SITE_URL في أعلى الكود إلى رابط موقع الدعوة أولاً (يبدأ بـ https:// وينتهي بـ /).");
+    return;
+  }
   if (!s) { ui.alert("ما لقيت ورقة اسمها " + SHEET + ".\nشغّل الدالة setup مرة واحدة أولاً."); return; }
   const n = s.getLastRow();
   if (n < 2) { ui.alert("الورقة فاضية.\nاكتب الاسم في العمود B والجوال في C من السطر ٢."); return; }
@@ -103,15 +113,16 @@ function generate() {
     const isNew = !r[C_TOKEN - 1];
     if (isNew) r[C_TOKEN - 1] = token_();
     if (!r[C_OPENED - 1]) r[C_OPENED - 1] = OPENED_NO;
-    const longUrl = SITE_URL + "?g=" + r[C_TOKEN - 1];
-    const keep = !isNew && r[C_LINK - 1] && (!SHORTEN || String(r[C_LINK - 1]).indexOf("https://is.gd/") === 0);
+    // الاسم داخل الرابط احتياطاً: يظهر في الدعوة حتى لو تأخر رد الشيت
+    const longUrl = SITE_URL + "?g=" + r[C_TOKEN - 1] + "&n=" + encodeURIComponent(String(r[C_NAME - 1]).trim());
+    const keep = !rebuildAll && !isNew && r[C_LINK - 1] && (!SHORTEN || String(r[C_LINK - 1]).indexOf("https://is.gd/") === 0);
     if (!keep) r[C_LINK - 1] = SHORTEN ? short_(longUrl) : longUrl;
     const msg = MESSAGE.replace("{name}", r[C_NAME - 1]).replace("{link}", r[C_LINK - 1]);
     r[C_WA - 1] = r[C_PHONE - 1] ? '=HYPERLINK("https://wa.me/' + norm_(r[C_PHONE - 1]) + "?text=" + encodeURIComponent(msg) + '","إرسال")' : "";
   });
   if (!count) { ui.alert("ما لقيت أسماء في العمود B."); return; }
   rng.setValues(v);
-  ui.alert("تم تجهيز " + count + " رابط. شوف العمودين D و E.");
+  ui.alert("تم تجهيز " + count + " رابط" + (rebuildAll ? " (أُعيد بناؤها كلها)" : "") + ". شوف العمودين D و E.\nجرّب رابطك بإضافة &debug=1 لو احتجت تتأكد.");
 }
 
 /* ---------- طلبات الموقع ---------- */
@@ -123,7 +134,11 @@ function find_(g) {
   for (let i = 0; i < toks.length; i++) if (String(toks[i][0]) === String(g)) return i + 2;
   return null;
 }
-function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+let CALLBACK_ = "";   // JSONP: بعض متصفحات التطبيقات تمنع fetch، فنرجع البيانات كسكربت
+function out_(o) {
+  if (CALLBACK_) return ContentService.createTextOutput(CALLBACK_ + "(" + JSON.stringify(o) + ")").setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
 function label_(v) { return v === 0 ? "لن يحضر" : v <= 40 ? "مستبعد" : v <= 60 ? "غير متأكد" : v < 100 ? "على الأغلب" : "مؤكد"; }
 
 // action=guest : يرجع اسم الضيف فقط
@@ -131,7 +146,8 @@ function label_(v) { return v === 0 ? "لن يحضر" : v <= 40 ? "مستبعد"
 // action=reply : يسجّل احتمال الحضور (chance = 0..100)
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const row = find_(p.g);
+  CALLBACK_ = /^[A-Za-z_$][\w$]{0,40}$/.test(p.callback || "") ? p.callback : "";
+  const row = find_(String(p.g || "").trim());
   if (!row) return out_({ ok: false });
   const s = sh_();
   const lock = LockService.getScriptLock(); lock.waitLock(10000);

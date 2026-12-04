@@ -55,3 +55,11 @@ wedding-invitation/
 cd wedding-invitation && python3 -m http.server 8000
 ```
 ثم افتح `http://localhost:8000/?n=خالد`
+
+## إذا لم يظهر الاسم أو لم يتحدّث الشيت
+1. افتح رابط أي ضيف وأضف في آخره `&debug=1` (مثال: `…/?g=k7m2qa&debug=1`) — يظهر مربع يوضح السبب:
+   - `sheetApi: EMPTY` ← ملف config.js المرفوع قديم.
+   - `could not reach the sheet` ← رابط /exec خطأ أو النشر ليس على Anyone.
+   - `code not found` ← الرمز غير موجود في العمود A (الرابط قديم) ← من قائمة الزفاف: «إعادة إنشاء كل الروابط».
+2. بعد أي تعديل على كود Apps Script: Deploy ← Manage deployments ← Edit ← Version: **New version**.
+3. بعد رفع ملفات جديدة للموقع غيّر الرقم `?v=5` في index.html (مثلاً `?v=6`) حتى لا تفتح الجوالات النسخة القديمة.
