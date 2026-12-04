@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صانع صورة واتساب</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{color-scheme:light}
+  body{margin:0;font-family:Amiri,serif;background:#0f262d;color:#EFEEE9;padding:20px 16px 40px}
+  .wrap{max-width:900px;margin:auto}
+  h1{font-size:22px;margin:0 0 4px}
+  p{margin:4px 0 14px;color:rgba(239,238,233,.7);line-height:1.7;font-size:14px}
+  canvas{width:100%;height:auto;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);background:#fff}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+  label,button,a.btn{font:inherit;font-size:14px;border-radius:999px;padding:10px 18px;border:1px solid rgba(239,238,233,.25);background:rgba(239,238,233,.06);cursor:pointer;color:inherit;text-decoration:none}
+  button.primary{background:#24586a;color:#fff}
+  input[type=file]{display:none}
+  .wa{margin-top:22px;max-width:360px;color:#111;background:#d9fdd3;border-radius:10px;padding:5px;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .wa img{width:100%;display:block;border-radius:7px 7px 0 0}
+  .wa .meta{background:#cbeec4;padding:6px 10px;border-radius:0 0 7px 7px;font-size:13px}
+  .wa .meta b{display:block}
+  .wa .msg{padding:6px 8px 2px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>صانع صورة معاينة واتساب</h1>
+  <p>تُصنع الصورة تلقائياً من الأسماء والتاريخ في <code>config.js</code>. حمّلها باسم <b>og-image.jpg</b> وضعها في المجلد الرئيسي للموقع (بجانب index.html).<br>
+  لديك بطاقة دعوة مصمّمة مسبقاً؟ اختر «استخدم بطاقتي كما هي» وستُجهّز بالمقاس الذي يعرضه واتساب (1200×630) دون قص.</p>
+
+  <canvas id="c" width="1200" height="630"></canvas>
+
+  <div class="row">
+    <button class="primary" id="dl">تحميل og-image.jpg</button>
+    <label>صورة خلفية خلف التصميم<input type="file" id="bgFile" accept="image/*"></label>
+    <label>استخدم بطاقتي كما هي<input type="file" id="cardFile" accept="image/*"></label>
+    <button id="reset">رجوع للتصميم الافتراضي</button>
+  </div>
+
+  <p>هكذا تقريباً ستظهر في واتساب:</p>
+  <div class="wa">
+    <img id="waImg" alt="">
+    <div class="meta"><b id="waTitle"></b><span id="waDesc"></span></div>
+    <div class="msg" id="waMsg"></div>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script>
+const C = window.WEDDING;
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+const W = 1200, H = 630;
+let mode = 'design', bgImg = null, cardImg = null;
+const themeBg = new Image(); themeBg.onload = () => render(); themeBg.src = '../' + (C.background || 'images/bg.webp');
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const num = v => C.arabicDigits ? String(v).replace(/\d/g, d => AR[d]) : String(v);
+const [y, m, d] = C.dateISO.slice(0, 10).split('-').map(Number);
+const noon = new Date(Date.UTC(y, m - 1, d, 12));
+const f = o => new Intl.DateTimeFormat('ar' + (C.arabicDigits ? '' : '-u-nu-latn'), { timeZone: 'UTC', ...o }).format(noon);
+const dateText = `${f({ weekday: 'long' })} ${num(d)} ${f({ month: 'long' })} ${num(y)}`;
+
+function leaf(px, py, ang, L, Wd, col, a) {
+  x.save(); x.translate(px, py); x.rotate(ang); x.globalAlpha = a; x.fillStyle = col;
+  x.beginPath(); x.moveTo(0, 0);
+  x.bezierCurveTo(L * .3, -Wd, L * .75, -Wd * .9, L, 0);
+  x.bezierCurveTo(L * .75, Wd * .9, L * .3, Wd, 0, 0); x.fill(); x.restore();
+}
+function sprig(x0, y0, cx, cy, x1, y1, n, L, Wd, seed) {
+  const cols = ['#7d8c6a', '#93a07f', '#5f6f4f', '#a9b494'];
+  let s = seed; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  x.strokeStyle = '#6b7a5a'; x.lineWidth = 3; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(cx, cy, x1, y1); x.stroke();
+  for (let i = 1; i <= n; i++) {
+    const t = i / (n + 1), it = 1 - t;
+    const px = it * it * x0 + 2 * it * t * cx + t * t * x1, py = it * it * y0 + 2 * it * t * cy + t * t * y1;
+    const dx = 2 * it * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * it * (cy - y0) + 2 * t * (y1 - cy);
+    const base = Math.atan2(dy, dx), sc = 1 - .45 * t;
+    for (const side of [-1, 1]) leaf(px, py, base + side * (0.73 + (rnd() - .5) * .25), L * sc * (.85 + rnd() * .25), Wd * sc, cols[Math.floor(rnd() * 4)], .85 + rnd() * .1);
+  }
+  for (let i = 0; i < 4; i++) { x.globalAlpha = .85; x.fillStyle = '#b08d57'; x.beginPath(); x.arc(x0 + (x1 - x0) * (.2 + rnd() * .6) + (rnd() - .5) * 40, y0 + (y1 - y0) * (.2 + rnd() * .6) + (rnd() - .5) * 40, 5 + rnd() * 3, 0, 7); x.fill(); }
+  x.globalAlpha = 1;
+}
+function cover(img, a = 1) {
+  const r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+  x.globalAlpha = a; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); x.globalAlpha = 1;
+}
+
+function drawDesign() {
+  x.fillStyle = '#1B414C'; x.fillRect(0, 0, W, H);
+  const back = bgImg || themeBg;
+  if (back && back.complete && back.naturalWidth) cover(back);
+  // darken for legibility
+  const g = x.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 720);
+  g.addColorStop(0, 'rgba(8,24,29,.35)'); g.addColorStop(1, 'rgba(5,18,22,.75)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // thin frame
+  x.strokeStyle = 'rgba(239,238,233,.22)'; x.lineWidth = 1.5;
+  roundRect(34, 34, W - 68, H - 68, 26); x.stroke();
+  const IV = '#EFEEE9', SAGE = '#8D957E';
+  x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = SAGE; x.font = '400 32px Amiri'; x.fillText('دعوة زواج', W / 2, 118);
+  x.fillStyle = IV; x.font = '700 120px "Aref Ruqaa"';
+  x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 30;
+  const cy = 250;
+  if (C.bride) {
+    const gw = x.measureText(C.groom).width, bw = x.measureText(C.bride).width, gap = 90, total = gw + bw + gap;
+    x.textAlign = 'right'; x.fillText(C.groom, W / 2 + total / 2, cy);
+    x.textAlign = 'left'; x.fillText(C.bride, W / 2 - total / 2, cy);
+    x.textAlign = 'center'; x.fillStyle = SAGE; x.font = '400 54px Amiri';
+    x.fillText('&', W / 2 + total / 2 - gw - gap / 2, cy + 8);
+  } else {
+    x.fillText(C.groom, W / 2, cy);
+  }
+  x.shadowColor = 'transparent';
+  // divider
+  const lg = x.createLinearGradient(W / 2 - 160, 0, W / 2 + 160, 0);
+  lg.addColorStop(0, 'rgba(239,238,233,0)'); lg.addColorStop(.5, 'rgba(239,238,233,.8)'); lg.addColorStop(1, 'rgba(239,238,233,0)');
+  x.fillStyle = lg; x.fillRect(W / 2 - 160, 362, 320, 1.5);
+  x.fillStyle = IV; x.font = '700 44px Amiri'; x.fillText(dateText, W / 2, 425);
+  x.fillStyle = 'rgba(239,238,233,.75)'; x.font = '400 30px Amiri';
+  x.fillText([C.timeText, C.venue].filter(Boolean).join('  •  '), W / 2, 485);
+  x.fillStyle = SAGE; x.font = '400 26px Amiri'; x.fillText('اضغط على الرابط لفتح دعوتك الخاصة', W / 2, 553);
+}
+function roundRect(rx, ry, rw, rh, r) {
+  x.beginPath(); x.moveTo(rx + r, ry); x.arcTo(rx + rw, ry, rx + rw, ry + rh, r); x.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+  x.arcTo(rx, ry + rh, rx, ry, r); x.arcTo(rx, ry, rx + rw, ry, r); x.closePath();
+}
+function drawCard() {
+  x.filter = 'blur(28px) brightness(.95)'; cover(cardImg); x.filter = 'none';
+  x.fillStyle = 'rgba(246,239,227,.25)'; x.fillRect(0, 0, W, H);
+  const r = Math.min((W - 40) / cardImg.width, (H - 40) / cardImg.height), w = cardImg.width * r, h = cardImg.height * r;
+  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 30; x.shadowOffsetY = 10;
+  x.drawImage(cardImg, (W - w) / 2, (H - h) / 2, w, h);
+  x.shadowColor = 'transparent';
+}
+function render() {
+  x.clearRect(0, 0, W, H);
+  mode === 'card' && cardImg ? drawCard() : drawDesign();
+  try { document.getElementById('waImg').src = cv.toDataURL('image/jpeg', .85); } catch (e) {}
+}
+const load = (file, cb) => { const r = new FileReader(); r.onload = () => { const i = new Image(); i.onload = () => cb(i); i.src = r.result; }; r.readAsDataURL(file); };
+document.getElementById('bgFile').onchange = e => e.target.files[0] && load(e.target.files[0], i => { bgImg = i; mode = 'design'; render(); });
+document.getElementById('cardFile').onchange = e => e.target.files[0] && load(e.target.files[0], i => { cardImg = i; mode = 'card'; render(); });
+document.getElementById('reset').onclick = () => { bgImg = cardImg = null; mode = 'design'; render(); };
+document.getElementById('dl').onclick = () => {
+  let q = .88, url = cv.toDataURL('image/jpeg', q);
+  while (url.length * .75 > 290000 && q > .5) { q -= .06; url = cv.toDataURL('image/jpeg', q); } // keep < ~300KB for WhatsApp
+  const a = document.createElement('a'); a.href = url; a.download = 'og-image.jpg'; a.click();
+};
+document.getElementById('waTitle').textContent = `دعوة زواج | ${C.bride ? C.groom + ' و' + C.bride : C.groom}`;
+document.getElementById('waDesc').textContent = dateText + ' — اضغط لفتح دعوتك الخاصة';
+document.getElementById('waMsg').textContent = 'السلام عليكم، يسرّنا ويشرّفنا دعوتكم لحضور حفل الزواج';
+Promise.all(['700 120px "Aref Ruqaa"', '700 44px Amiri', '400 30px Amiri'].map(s => document.fonts.load(s, 'أحمد'))).finally(render);
+render();
+</script>
+</body>
+</html>
