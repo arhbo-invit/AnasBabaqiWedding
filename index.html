@@ -4,29 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دعوة زفاف | أنس خالد بابقي</title>
-<meta name="description" content="يسرّنا ويشرّفنا دعوتكم لحضور حفل الزواج يوم السبت ٢٦ ديسمبر ٢٠٢٦">
-<meta name="theme-color" content="#123039">
+<meta name="description" content="نتشرّف بدعوتكم لحضور حفل زفاف أنس خالد بابقي — السبت 26 ديسمبر 2026، قاعة لافيورا، الرياض">
+<meta name="theme-color" content="#86837C">
 
 <!-- ===== معاينة واتساب (WhatsApp link preview) =====
      واتساب لا يشغّل الجافاسكربت، لذلك هذه القيم مكتوبة هنا مباشرة.
      ⚠️ بعد رفع الموقع: غيّر YOUR-SITE-URL إلى رابط موقعك الحقيقي (يجب أن يبدأ بـ https://) -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="دعوة زواج">
-<meta property="og:title" content="دعوة زواج | أنس وشهد">
-<meta property="og:description" content="السبت ٢٦ ديسمبر ٢٠٢٦ — اضغط لفتح دعوتك الخاصة">
+<meta property="og:site_name" content="دعوة زفاف">
+<meta property="og:title" content="دعوة زفاف | أنس خالد بابقي">
+<meta property="og:description" content="السبت 26 ديسمبر 2026 — قاعة لافيورا، الرياض. اضغط لفتح دعوتك الخاصة">
 <meta property="og:image" content="https://YOUR-SITE-URL/og-image.jpg">
 <meta property="og:image:secure_url" content="https://YOUR-SITE-URL/og-image.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="بطاقة دعوة زفاف">
+<meta property="og:image:alt" content="بطاقة دعوة زفاف أنس خالد بابقي">
 <meta property="og:url" content="https://YOUR-SITE-URL/">
 <meta property="og:locale" content="ar_AR">
 <meta name="twitter:card" content="summary_large_image">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="images/bg.webp">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -34,129 +34,88 @@
 <div class="app" id="app">
   <div class="bg" aria-hidden="true"></div>
 
-  <!-- ============ شاشة الدخول ============ -->
-  <div class="intro" id="intro" data-layers="intro">
-    <div class="layers layers-back"></div>
-    <div class="intro-inner">
-      <p class="eyebrow">دعوة خاصة</p>
-      <h2 class="intro-name" data-guest></h2>
-      <div class="rule"></div>
-      <button class="emblem" id="openBtn" aria-label="افتح الدعوة">
-        <span class="emblem-letters" data-bind="sealLetters"></span>
-      </button>
-      <p class="intro-hint">اضغط لفتح الدعوة</p>
-    </div>
-  </div>
-
   <main class="pages" id="pages">
 
     <!-- ============ ١. الدعوة ============ -->
     <section class="page" id="p-invite" data-layers="invite">
       <div class="layers layers-back"></div>
       <div class="page-inner center">
+        <p class="guest-pill reveal" id="guestPill">الفاضل / <strong data-guest></strong></p>
+
         <p class="basmala reveal">بسم الله الرحمن الرحيم</p>
-        <p class="verse reveal" data-bind="verse"></p>
-        <div class="rule reveal"></div>
-        <p class="greet reveal">حضرة / <strong data-guest></strong></p>
         <p class="lead reveal" data-bind="inviteIntro"></p>
-        <h1 class="couple reveal">
-          <span data-bind="groom"></span>
-          <span class="amp" id="amp">&amp;</span>
-          <span data-bind="bride"></span>
-        </h1>
+        <h1 class="groom reveal" data-bind="groom"></h1>
         <p class="lead soft reveal" data-bind="inviteBody"></p>
 
-        <div class="glass info reveal">
-          <p class="weekday" id="dWeekday"></p>
-          <div class="cells">
-            <div class="cell"><small>التاريخ الميلادي</small><b id="dGreg"></b></div>
-            <div class="cell" id="hijriCell"><small>التاريخ الهجري</small><b id="dHijri"></b></div>
-          </div>
-          <p class="meta-line"><span data-bind="timeText"></span><i></i><span data-bind="venue"></span></p>
-        </div>
-        <p class="note reveal" data-bind="note"></p>
-      </div>
-      <div class="layers layers-front"></div>
-      <button class="next-hint" data-next aria-label="الصفحة التالية"><span>العدّ التنازلي</span><i></i></button>
-    </section>
-
-    <!-- ============ ٢. العدّ التنازلي ============ -->
-    <section class="page" id="p-countdown" data-layers="countdown">
-      <div class="layers layers-back"></div>
-      <div class="page-inner center">
-        <p class="eyebrow reveal">باقٍ على الموعد</p>
-        <h2 class="title reveal">العدّ التنازلي</h2>
         <div class="rule reveal"></div>
-        <div class="countdown reveal" id="countdown">
-          <div class="unit"><b id="cdD">0</b><small>يوم</small></div>
-          <div class="unit"><b id="cdH">0</b><small>ساعة</small></div>
-          <div class="unit"><b id="cdM">0</b><small>دقيقة</small></div>
-          <div class="unit"><b id="cdS">0</b><small>ثانية</small></div>
+
+        <div class="facts reveal">
+          <div class="fact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path class="dot" d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 16.5h.01M12 16.5h.01"/></svg>
+            <b id="dWeekday"></b>
+            <span id="dGreg"></span>
+            <small id="dHijri"></small>
+          </div>
+          <a class="fact" id="mapLink" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+            <b data-bind="venue"></b>
+            <span data-bind="city"></span>
+            <small class="map-hint">عرض الموقع</small>
+          </a>
+          <div class="fact" id="schedule">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+          </div>
         </div>
-        <p class="cd-done" id="cdDone" hidden></p>
-        <p class="cd-date reveal" id="cdDate"></p>
-        <div class="actions reveal">
-          <a class="btn" id="calBtn" href="#">احفظ الموعد</a>
-          <a class="btn" id="mapBtn" href="#" target="_blank" rel="noopener">عرض موقع القاعة</a>
-        </div>
+
+        <p class="closing reveal" data-bind="closing"></p>
       </div>
       <div class="layers layers-front"></div>
       <button class="next-hint" data-next aria-label="الصفحة التالية"><span>تأكيد الحضور</span><i></i></button>
     </section>
 
-    <!-- ============ ٣. مؤشر الحضور ============ -->
+    <!-- ============ ٢. مؤشر الحضور + الرسالة ============ -->
     <section class="page" id="p-rsvp" data-layers="rsvp">
       <div class="layers layers-back"></div>
       <div class="page-inner center">
-        <p class="eyebrow reveal"> نتشرف بحضوركم </p>
+        <p class="eyebrow reveal">تشريف لا تكليف</p>
         <h2 class="title reveal">ما احتمال حضورك؟</h2>
-        <p class="sub reveal">حرّك المؤشر حسب احتمال حضورك</p>
 
-        <div class="glass rsvp reveal">
-          <div class="gauge">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="g-track" cx="60" cy="60" r="52"/>
-              <circle class="g-fill" id="gFill" cx="60" cy="60" r="52"/>
-            </svg>
-            <div class="pct" id="pct">50%</div>
+        <div class="glass rsvp reveal" id="rsvpCard">
+          <!-- النموذج -->
+          <div class="rsvp-form" id="rsvpForm">
+            <p class="sub">حرّك المؤشر حسب احتمال حضورك</p>
+            <div class="gauge">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="g-track" cx="60" cy="60" r="52"/>
+                <circle class="g-fill" id="gFill" cx="60" cy="60" r="52"/>
+              </svg>
+              <div class="pct" id="pct">50%</div>
+            </div>
+            <div class="phrase" id="phrase"></div>
+            <div class="slider-wrap">
+              <input type="range" id="chance" min="0" max="100" step="10" value="50" dir="ltr" aria-label="احتمال الحضور">
+              <div class="scale" dir="ltr"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+            </div>
+            <button class="btn primary" id="sendBtn">إرسال الرد</button>
           </div>
-          <div class="phrase" id="phrase"></div>
 
-          <div class="slider-wrap">
-            <input type="range" id="chance" min="0" max="100" step="10" value="50" dir="ltr" aria-label="احتمال الحضور">
-            <div class="scale" dir="ltr"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-          </div>
-
-          <label class="note-field">
-            <span>كلمة للعريس <em>(اختياري)</em></span>
-            <textarea id="guestNote" rows="2" maxlength="300" placeholder="اكتب تهنئتك هنا…"></textarea>
-          </label>
-
-          <button class="btn primary" id="sendBtn">إرسال الرد</button>
+          <!-- الرسالة بعد الإرسال -->
+          <article class="letter" id="letter" hidden>
+            <p class="eyebrow" id="lEyebrow"></p>
+            <h3 class="letter-title" id="lTitle"></h3>
+            <div class="rule"></div>
+            <div class="letter-body" id="lBody"></div>
+            <p class="sign"><span>ولكم المودة والدعوة والدعاء</span><br><b class="sign-name" data-bind="groom"></b></p>
+            <button class="btn link" id="editBtn">تعديل إجابتي</button>
+          </article>
         </div>
-      </div>
-      <div class="layers layers-front"></div>
-    </section>
-
-    <!-- ============ ٤. الرسالة ============ -->
-    <section class="page" id="p-letter" data-layers="letter" hidden>
-      <div class="layers layers-back"></div>
-      <div class="page-inner center">
-        <article class="glass letter">
-          <p class="eyebrow" id="lEyebrow"></p>
-          <h2 class="letter-title" id="lTitle"></h2>
-          <div class="rule"></div>
-          <div class="letter-body" id="lBody"></div>
-          <p class="sign"><span id="signLine">ولكم المودة والدعوة والدعاء</span><br><span class="sign-names" id="signNames"></span></p>
-        </article>
-        <button class="btn link" id="editBtn">تعديل إجابتي</button>
       </div>
       <div class="layers layers-front"></div>
     </section>
   </main>
 
   <nav class="dots" id="dots" aria-hidden="true"></nav>
-  <button class="music-btn" id="musicBtn" hidden aria-label="تشغيل/إيقاف الموسيقى">♪</button>
+  <button class="music-btn off" id="musicBtn" hidden aria-label="تشغيل/إيقاف الموسيقى">♪</button>
   <audio id="music" loop preload="none"></audio>
 </div>
 

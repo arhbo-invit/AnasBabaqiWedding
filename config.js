@@ -4,36 +4,37 @@
    ===================================================================== */
 window.WEDDING = {
 
-  /* ---------- الأسماء ----------
-     لدعوة رجالية باسم المعرس فقط: اترك bride فارغاً ""  */
-  groom: " أنس خالد بابقي",
-  bride: "",
-            // الحروف داخل الشعار في شاشة الدخول
+  /* ---------- العريس ---------- */
+  groom: "أنس خالد بابقي",
 
-  /* ---------- الموعد ----------
-     غيّر المنطقة الزمنية (+03:00) حسب بلدك: السعودية/الكويت/الأردن = +03:00، الإمارات = +04:00، مصر = +02:00 */
-  dateISO: "2026-12-26T19:00:00+03:00",
-  timeText: "7:00 مساءً",
-  showHijri: true,               // يحسب التاريخ الهجري تلقائياً
-  arabicDigits: false,           // true = ٢٦ ، false = 26
+  /* ---------- الموعد ----------  (+03:00 = توقيت السعودية) */
+  dateISO: "2026-12-26T20:00:00+03:00",
+  // برنامج الحفل (يظهر في خانة الوقت). أضف أو احذف بنفس الشكل
+  schedule: [
+    { label: "الاستقبال", time: "8:00 مساءً" },
+    { label: "العشاء",    time: "10:30 مساءً" },
+  ],
+  showHijri: true,                  // يحسب التاريخ الهجري تلقائياً
+  arabicDigits: false,              // true = ٢٦ ، false = 26
 
   /* ---------- المكان ---------- */
-  venue: "قاعة لافيورا — الرياض",
-  mapUrl: "https://maps.app.goo.gl/UusSVEg1LWZLVhK38?g_st=ic",   // ضع رابط الموقع من خرائط Google
+  venue: "قاعة لافيورا",
+  city: "الرياض",
+  mapUrl: "https://maps.google.com/?q=La+Fiora+Hall+Riyadh",   // ضع رابط الموقع الدقيق من خرائط Google
 
-  /* ---------- نص الدعوة (الصفحة الأولى) ---------- */
-  verse: "﴿ وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً ﴾",
-  inviteIntro: "يسرّنا ويشرّفنا دعوتكم لحضور حفل زواج",
+  /* ---------- نص الدعوة ---------- */
+  inviteIntro: "نتشرّف بدعوتكم لحضور حفل زفاف",
   inviteBody: "وذلك بمشيئة الله تعالى",
-  note: "حضوركم يشرّفنا",
-  defaultGuestName: "ضيفنا الكريم",   // يظهر إذا فُتح الرابط بدون اسم
+  closing: "أفراحنا تزدان بحضوركم",
+  guestTitle: "الفاضل",              // يظهر قبل اسم الضيف: "الفاضل / خالد". إذا لم يوجد اسم يُخفى السطر
 
   /* ---------- الخلفية ---------- */
   background: "images/bg.webp",
 
-  /* ---------- حفظ الردود في جوجل شيت ----------
-     الصق هنا رابط Google Apps Script (انظر tools/google-apps-script.js). اتركه فارغاً لتعطيل الحفظ. */
-  rsvpEndpoint: "",
+  /* ---------- جوجل شيت ----------
+     رابط Google Apps Script (ينتهي بـ /exec) — انظر tools/google-apps-script.js
+     منه يجلب الموقع اسم الضيف (من رمزه ?g=) ويسجّل فتح الدعوة واحتمال الحضور. */
+  sheetApi: "",
 
   /* ---------- موسيقى (اختياري) ---------- مثلاً "images/music.mp3" */
   music: "",
@@ -49,18 +50,14 @@ window.WEDDING = {
        flip     : true = قلب أفقي (مرآة)
        opacity  : الشفافية من 0 إلى 1
        motion   : "float" طفو | "zoom" تكبير بطيء | "sway" تمايل | "fall" نزول | "none"
-     الصفحات: intro (شاشة الدخول) ، invite ، countdown ، rsvp ، letter
+     الصفحات: invite (الدعوة) ، rsvp (تأكيد الحضور)
 
      أمثلة:
-       { src: "images/calligraphy-names.png", z: "back", top: "8%", left: "10%", width: "80%", opacity: .9 }
-       { src: "images/pattern.png", full: true, z: "back", opacity: .08, motion: "zoom" }
-       { src: "images/smoke.png",   z: "front", bottom: "0", left: "0", width: "100%", opacity: .5, motion: "float" }
+       { src: "images/ornament.png", z: "back", top: "0", left: "0", width: "100%", opacity: .6 }
+       { src: "images/pattern.png",  full: true, z: "back", opacity: .08, motion: "zoom" }
      ===================================================================== */
   layers: {
-    intro: [],
     invite: [],
-    countdown: [],
     rsvp: [],
-    letter: [],
   },
 };

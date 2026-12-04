@@ -1,57 +1,155 @@
 /**
- * يحفظ ردود الضيوف في نفس ملف جوجل شيت الخاص بك (ورقة جديدة اسمها "الردود").
- * Saves guest responses into your existing Google Sheet (a new tab called "الردود").
+ * دعوة زفاف — ربط الموقع بجوجل شيت
+ * ------------------------------------------------------------------
+ * - زر "إنشاء الروابط" يعطي كل ضيف رمزاً ورابطاً خاصاً (?g=رمز) ورابط واتساب جاهز
+ * - الموقع يقرأ اسم الضيف من الشيت بالرمز فيظهر "الفاضل / الاسم"
+ * - يُسجَّل تلقائياً: هل فتح الدعوة؟ عدد مرات الفتح، أول/آخر فتح، احتمال الحضور %
  *
- * طريقة التركيب:
- * 1) افتح ملف الشيت ← Extensions (الإضافات) ← Apps Script
- * 2) احذف أي كود موجود والصق هذا الملف كاملاً ← احفظ
- * 3) Deploy (نشر) ← New deployment ← النوع: Web app
- *      Execute as: Me        Who has access: Anyone
- * 4) انسخ رابط Web app (ينتهي بـ /exec) وضعه في config.js داخل rsvpEndpoint
+ * التركيب:
+ * 1) ملف الشيت ← Extensions ← Apps Script ← الصق هذا الملف كاملاً ← عدّل الإعدادات بالأسفل ← احفظ
+ * 2) شغّل الدالة setup مرة واحدة (تنشئ ورقة Guests وورقة Summary)
+ * 3) Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone
+ * 4) انسخ رابط /exec وضعه في config.js داخل sheetApi
+ * 5) اكتب الأسماء في العمود B والجوال في C ← من قائمة "الزفاف" اختر "إنشاء الروابط"
  *
- * إذا غيّر الضيف إجابته لاحقاً يتم تحديث نفس السطر بدل إضافة سطر جديد.
+ * ⚠️ بعد أي تعديل على هذا الكود: Deploy ← Manage deployments ← Edit ← Version: New version
  */
-const SHEET_NAME = "الردود";
-const HEADERS = ["آخر تحديث", "اسم الضيف", "رقم/معرّف", "احتمال الحضور %", "التصنيف", "كلمة للعروسين", "عدد التعديلات", "الجهاز"];
 
-function doPost(e) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+const SITE_URL = "https://YOUR-SITE-URL/";   // رابط موقع الدعوة (ينتهي بـ /)
+const SHEET = "Guests";                      // اسم ورقة الضيوف
+const SHORTEN = true;                        // true = يختصر رابط كل ضيف (https://is.gd/xxxxxx) | false = الرابط الكامل
+const TOKEN_LENGTH = 6;                      // طول رمز الضيف في الرابط
+
+// رسالة الواتساب — {name} اسم الضيف، {link} رابط الدعوة (الرابط في آخر سطر حتى تظهر صورة الدعوة)
+const MESSAGE = "السلام عليكم {name}،\nنتشرّف بدعوتكم لحضور حفل زفاف أنس خالد بابقي\n\nاضغط هنا لفتح دعوتك\n{link}";
+
+// أعمدة ورقة Guests
+const HEADERS = ["الرمز", "الاسم", "الجوال", "رابط الدعوة", "إرسال واتساب",
+                 "فتح الدعوة؟", "عدد مرات الفتح", "أول فتح", "آخر فتح",
+                 "احتمال الحضور %", "التصنيف", "وقت الرد"];
+const C_TOKEN = 1, C_NAME = 2, C_PHONE = 3, C_LINK = 4, C_WA = 5,
+      C_OPENED = 6, C_COUNT = 7, C_FIRST = 8, C_LAST = 9,
+      C_CHANCE = 10, C_LABEL = 11, C_ANSWERED = 12;
+const OPENED_YES = "✅ نعم", OPENED_NO = "لا";
+
+function sh_() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+
+/* ---------- شغّلها مرة واحدة ---------- */
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  const s = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET);
+  s.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight("bold");
+  s.setFrozenRows(1); s.setRightToLeft(true);
+
+  const t = ss.getSheetByName("Summary") || ss.insertSheet("Summary");
+  t.clear(); t.setRightToLeft(true);
+  t.getRange("A1:B9").setValues([
+    ["إجمالي المدعوين", "=COUNTA(Guests!B2:B)"],
+    ["فتحوا الدعوة", '=COUNTIF(Guests!F2:F,"' + OPENED_YES + '")'],
+    ["لم يفتحوا بعد", "=B1-B2"],
+    ["نسبة الفتح", "=IFERROR(B2/B1,0)"],
+    ["أرسلوا رداً", "=COUNT(Guests!J2:J)"],
+    ["مؤكد (100%)", "=COUNTIF(Guests!J2:J,100)"],
+    ["على الأغلب (70–90%)", '=COUNTIFS(Guests!J2:J,">=70",Guests!J2:J,"<100")'],
+    ["لن يحضر (0%)", "=COUNTIF(Guests!J2:J,0)"],
+    ["العدد المتوقع للحضور", "=ROUND(SUM(Guests!J2:J)/100)"],
+  ]);
+  t.getRange("B4").setNumberFormat("0%");
+  t.getRange("A1:A9").setFontWeight("bold"); t.setColumnWidth(1, 220);
+}
+
+/* ---------- قائمة "الزفاف" أعلى الشيت ---------- */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("الزفاف").addItem("إنشاء الروابط للضيوف الجدد", "generate").addToUi();
+}
+
+// 0551234567 / 551234567 / 00966... → 966551234567
+function norm_(p) {
+  let d = String(p).replace(/\D/g, "");
+  if (d.indexOf("00") === 0) d = d.slice(2);
+  if (/^05\d{8}$/.test(d)) d = "966" + d.slice(1);
+  else if (/^5\d{8}$/.test(d)) d = "966" + d;
+  else if (/^9660\d{9}$/.test(d)) d = "966" + d.slice(4);
+  return d;
+}
+
+function token_() {
+  const a = "abcdefghjkmnpqrstuvwxyz23456789"; let t = "";
+  for (let i = 0; i < TOKEN_LENGTH; i++) t += a[Math.floor(Math.random() * a.length)];
+  return t;
+}
+
+// اختصار عبر is.gd، ولو فشل نرجع الرابط الكامل
+function short_(url) {
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
-    if (sh.getLastRow() === 0) {
-      sh.appendRow(HEADERS);
-      sh.setFrozenRows(1);
-      sh.setRightToLeft(true);
-    }
-    const p = (e && e.parameter) || {};
-    const name = String(p.name || "").slice(0, 80);
-    const guest = String(p.guest || "").slice(0, 40);
-    const chance = Math.max(0, Math.min(100, Number(p.chance) || 0));
-    const note = String(p.note || "").slice(0, 300);
-    const label = chance === 0 ? "لن يحضر" : chance <= 40 ? "مستبعد" : chance <= 60 ? "غير متأكد" : chance < 100 ? "على الأغلب" : "مؤكد";
+    const res = UrlFetchApp.fetch("https://is.gd/create.php?format=simple&url=" + encodeURIComponent(url), { muteHttpExceptions: true });
+    const t = res.getContentText().trim();
+    Utilities.sleep(300);
+    return t.indexOf("https://is.gd/") === 0 ? t : url;
+  } catch (e) { return url; }
+}
 
-    // find existing row by id (or by name if no id)
-    const key = guest || name;
-    const col = guest ? 3 : 2;
-    let row = 0;
-    if (sh.getLastRow() > 1) {
-      const vals = sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues();
-      for (let i = 0; i < vals.length; i++) if (String(vals[i][0]) === key) { row = i + 2; break; }
+/* ---------- الزر: رمز + رابط + واتساب لكل ضيف ---------- */
+function generate() {
+  const ui = SpreadsheetApp.getUi(), s = sh_();
+  if (!s) { ui.alert("ما لقيت ورقة اسمها " + SHEET + ".\nشغّل الدالة setup مرة واحدة أولاً."); return; }
+  const n = s.getLastRow();
+  if (n < 2) { ui.alert("الورقة فاضية.\nاكتب الاسم في العمود B والجوال في C من السطر ٢."); return; }
+  const rng = s.getRange(2, 1, n - 1, C_OPENED), v = rng.getValues();
+  let count = 0;
+  v.forEach((r) => {
+    if (!r[C_NAME - 1]) return;
+    count++;
+    const isNew = !r[C_TOKEN - 1];
+    if (isNew) r[C_TOKEN - 1] = token_();
+    if (!r[C_OPENED - 1]) r[C_OPENED - 1] = OPENED_NO;
+    const longUrl = SITE_URL + "?g=" + r[C_TOKEN - 1];
+    const keep = !isNew && r[C_LINK - 1] && (!SHORTEN || String(r[C_LINK - 1]).indexOf("https://is.gd/") === 0);
+    if (!keep) r[C_LINK - 1] = SHORTEN ? short_(longUrl) : longUrl;
+    const msg = MESSAGE.replace("{name}", r[C_NAME - 1]).replace("{link}", r[C_LINK - 1]);
+    r[C_WA - 1] = r[C_PHONE - 1] ? '=HYPERLINK("https://wa.me/' + norm_(r[C_PHONE - 1]) + "?text=" + encodeURIComponent(msg) + '","إرسال")' : "";
+  });
+  if (!count) { ui.alert("ما لقيت أسماء في العمود B."); return; }
+  rng.setValues(v);
+  ui.alert("تم تجهيز " + count + " رابط. شوف العمودين D و E.");
+}
+
+/* ---------- طلبات الموقع ---------- */
+function find_(g) {
+  const s = sh_(); if (!s) return null;
+  const n = s.getLastRow();
+  if (!g || n < 2) return null;
+  const toks = s.getRange(2, C_TOKEN, n - 1, 1).getValues();
+  for (let i = 0; i < toks.length; i++) if (String(toks[i][0]) === String(g)) return i + 2;
+  return null;
+}
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function label_(v) { return v === 0 ? "لن يحضر" : v <= 40 ? "مستبعد" : v <= 60 ? "غير متأكد" : v < 100 ? "على الأغلب" : "مؤكد"; }
+
+// action=guest : يرجع اسم الضيف فقط
+// action=open  : يرجع الاسم + يسجّل فتح الدعوة
+// action=reply : يسجّل احتمال الحضور (chance = 0..100)
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const row = find_(p.g);
+  if (!row) return out_({ ok: false });
+  const s = sh_();
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const now = new Date();
+    const r = s.getRange(row, 1, 1, HEADERS.length).getValues()[0];
+    const markOpen = () => {
+      s.getRange(row, C_OPENED, 1, 4).setValues([[OPENED_YES, (Number(r[C_COUNT - 1]) || 0) + 1, r[C_FIRST - 1] || now, now]]);
+    };
+    if (p.action === "open") markOpen();
+    if (p.action === "reply") {
+      const v = Math.max(0, Math.min(100, Math.round(Number(p.chance)) || 0));
+      s.getRange(row, C_CHANCE, 1, 3).setValues([[v, label_(v), now]]);
+      if (r[C_OPENED - 1] !== OPENED_YES) markOpen();
+      return out_({ ok: true, chance: v });
     }
-    if (row) {
-      const edits = Number(sh.getRange(row, 7).getValue()) || 0;
-      sh.getRange(row, 1, 1, 8).setValues([[new Date(), name, guest, chance, label, note, edits + 1, p.ua || ""]]);
-    } else {
-      sh.appendRow([new Date(), name, guest, chance, label, note, 0, p.ua || ""]);
-    }
-    return ContentService.createTextOutput("ok");
+    return out_({ ok: true, name: r[C_NAME - 1], chance: r[C_CHANCE - 1] === "" ? "" : Number(r[C_CHANCE - 1]) });
   } finally {
     lock.releaseLock();
   }
-}
-
-function doGet() {
-  return ContentService.createTextOutput("RSVP endpoint is running ✓");
 }
