@@ -34,7 +34,7 @@ window.WEDDING = {
   /* ---------- جوجل شيت ----------
      رابط Google Apps Script (ينتهي بـ /exec) — انظر tools/google-apps-script.js
      منه يجلب الموقع اسم الضيف (من رمزه ?g=) ويسجّل فتح الدعوة واحتمال الحضور. */
-  sheetApi: "",
+  sheetApi: "https://script.google.com/macros/s/AKfycby88jB_U18EB-TmEiMZIfcH3PlOOMJlGG9PhuTzMsAz6F6oxGnsrub0c909c-ePSTQZRg/exec",
 
   /* ---------- موسيقى (اختياري) ---------- مثلاً "images/music.mp3" */
   music: "",
