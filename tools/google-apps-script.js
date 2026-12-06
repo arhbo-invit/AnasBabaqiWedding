@@ -2,8 +2,8 @@
  * دعوة زفاف — ربط الموقع بجوجل شيت
  * ------------------------------------------------------------------
  * - زر "إنشاء الروابط" يعطي كل ضيف رمزاً ورابطاً خاصاً (?g=رمز) ورابط واتساب جاهز
- * - الموقع يقرأ اسم الضيف من الشيت بالرمز فيظهر "الفاضل / الاسم"
- * - يُسجَّل تلقائياً: هل فتح الدعوة؟ عدد مرات الفتح، أول/آخر فتح، حالة الحضور (سيحضر / لم يتأكد بعد / معتذر)
+ * - الموقع يقرأ اسم الضيف من الشيت بالرمز فيظهر "إلى / الاسم"
+ * - يُسجَّل تلقائياً: هل فتح الدعوة؟ عدد مرات الفتح، أول/آخر فتح، حالة الحضور (سيحضر / معتذر)
  *
  * التركيب:
  * 1) ملف الشيت ← Extensions ← Apps Script ← الصق هذا الملف كاملاً ← عدّل الإعدادات بالأسفل ← احفظ
@@ -15,7 +15,7 @@
  * ⚠️ بعد أي تعديل على هذا الكود: Deploy ← Manage deployments ← Edit ← Version: New version
  */
 
-const SITE_URL = "https://YOUR-SITE-URL/";   // رابط موقع الدعوة (ينتهي بـ /)
+const SITE_URL = "https://arhbo-invit.github.io/AnasBabaqiWedding/";   // رابط موقع الدعوة (ينتهي بـ /)
 const SHEET = "Guests";                      // اسم ورقة الضيوف
 const SHORTEN = true;                        // true = يختصر رابط كل ضيف (https://is.gd/xxxxxx) | false = الرابط الكامل
 const TOKEN_LENGTH = 6;                      // طول رمز الضيف في الرابط
@@ -32,14 +32,17 @@ const C_TOKEN = 1, C_NAME = 2, C_PHONE = 3, C_LINK = 4, C_WA = 5,
       C_STATUS_AR = 10, C_STATUS = 11, C_ANSWERED = 12;
 const OPENED_YES = "✅ نعم", OPENED_NO = "لا";
 
-// حالات الحضور الثلاث: الرمز التقني ← النص في الشيت
-const STATUS_AR = { confirmed: "سيحضر", tentative: "لم يتأكد بعد", declined: "معتذر" };
+// حالتا الحضور في الموقع: الرمز التقني ← النص في الشيت
+// (tentative للردود القديمة فقط: تبقى محفوظة، والموقع يعرض لصاحبها خياري الحضور من جديد)
+const STATUS_AR = { confirmed: "سيحضر", declined: "معتذر", tentative: "رد قديم غير محدد" };
+const REPLY_STATUSES = ["confirmed", "declined"];   // ما يقبله الموقع الآن
 
 // يحوّل أي قيمة قديمة أو جديدة إلى رمز الحالة:
-// رمز جديد كما هو | نص عربي | نسبة قديمة: 0 → declined ، 1..99 → tentative ، 100 → confirmed
+// رمز كما هو | نص عربي (ومنه "لم يتأكد بعد" القديم) | نسبة قديمة: 0 → declined ، 1..99 → tentative ، 100 → confirmed
 function toStatus_(code, ar) {
   if (STATUS_AR[code]) return code;
   for (const k in STATUS_AR) if (STATUS_AR[k] === ar) return k;
+  if (ar === "لم يتأكد بعد" || code === "tentative") return "tentative";
   if (ar === "" || ar == null) return "";
   const v = Number(String(ar).replace("%", ""));
   if (isNaN(v)) return "";
@@ -64,20 +67,20 @@ function setup() {
     ["فتحوا الدعوة", '=COUNTIF(Guests!F2:F,"' + OPENED_YES + '")'],
     ["لم يفتحوا بعد", "=B1-B2"],
     ["نسبة الفتح", "=IFERROR(B2/B1,0)"],
-    ["أرسلوا رداً", "=B6+B7+B8"],
+    ["أرسلوا رداً", "=B6+B7"],
     ["سيحضر", '=COUNTIF(' + K + ',"confirmed")'],
-    ["لم يتأكد بعد", '=COUNTIF(' + K + ',"tentative")'],
     ["معتذر", '=COUNTIF(' + K + ',"declined")'],
+    ["ردود قديمة غير محددة (بانتظار ردهم من جديد)", '=COUNTIF(' + K + ',"tentative")'],
     ["لم يرد بعد", "=B1-B5"],
   ]);
   t.getRange("B4").setNumberFormat("0%");
-  t.getRange("A1:A9").setFontWeight("bold"); t.setColumnWidth(1, 220);
+  t.getRange("A1:A9").setFontWeight("bold"); t.setColumnWidth(1, 300);
 }
 
 /* ---------- ترحيل الردود القديمة المسجلة بالنسب (لا يحذف أي رد) ---------- */
 function migrateOldReplies() {
   const n = migrate_(sh_());
-  SpreadsheetApp.getUi().alert(n ? "تم ترحيل " + n + " رد قديم إلى الحالات الثلاث." : "لا توجد ردود قديمة تحتاج ترحيل.");
+  SpreadsheetApp.getUi().alert(n ? "تم ترحيل " + n + " رد قديم." : "لا توجد ردود قديمة تحتاج ترحيل.");
 }
 function migrate_(s) {
   if (!s || s.getLastRow() < 2) return 0;
@@ -98,7 +101,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu("الزفاف")
     .addItem("إنشاء الروابط للضيوف الجدد", "generate")
     .addItem("إعادة إنشاء كل الروابط (بعد تغيير رابط الموقع)", "regenerateAll")
-    .addItem("ترحيل الردود القديمة (النسب) للحالات الثلاث", "migrateOldReplies")
+    .addItem("ترحيل الردود القديمة", "migrateOldReplies")
     .addToUi();
 }
 
@@ -177,7 +180,7 @@ function out_(o) {
 }
 // action=guest : يرجع اسم الضيف وحالته
 // action=open  : مثل guest + يسجّل فتح الدعوة
-// action=reply : يسجّل الحالة status = confirmed | tentative | declined (يحدّث نفس السطر ولا يكرر الضيف)
+// action=reply : يسجّل الحالة status = confirmed | declined (يحدّث نفس السطر ولا يكرر الضيف)
 function doGet(e) {
   const p = (e && e.parameter) || {};
   CALLBACK_ = /^[A-Za-z_$][\w$]{0,40}$/.test(p.callback || "") ? p.callback : "";
@@ -193,7 +196,7 @@ function doGet(e) {
     };
     if (p.action === "open") markOpen();
     if (p.action === "reply") {
-      const st = STATUS_AR[p.status] ? p.status : (p.chance != null ? toStatus_("", p.chance) : "");
+      const st = REPLY_STATUSES.indexOf(p.status) !== -1 ? p.status : "";
       if (!st) return out_({ ok: false, error: "invalid status" });
       s.getRange(row, C_STATUS_AR, 1, 3).setValues([[STATUS_AR[st], st, now]]);
       if (r[C_OPENED - 1] !== OPENED_YES) markOpen();

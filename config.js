@@ -20,7 +20,7 @@ window.WEDDING = {
   /* ---------- المكان ---------- */
   venue: "قاعة لافيورا",
   city: "الرياض",
-  mapUrl: "https://maps.google.com/?q=La+Fiora+Hall+Riyadh",   // ضع رابط الموقع الدقيق من خرائط Google
+  mapUrl: "https://maps.app.goo.gl/QkZPzTQRweAvRUey8",   // ضع رابط الموقع الدقيق من خرائط Google
 
   /* ---------- نص الدعوة ---------- */
   cardTitle: "دعوة خاصة",
