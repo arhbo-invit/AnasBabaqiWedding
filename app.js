@@ -7,7 +7,6 @@
   /* ---------------- helpers ---------------- */
   const AR = "٠١٢٣٤٥٦٧٨٩";
   const num = (v) => (C.arabicDigits ? String(v).replace(/\d/g, (d) => AR[d]) : String(v));
-  const pctText = (v) => (C.arabicDigits ? num(v) + "٪" : v + "%");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
 
@@ -32,7 +31,7 @@
   function setGuest(name) {
     currentName = String(name || "").trim();
     $$("[data-guest]").forEach((el) => (el.textContent = currentName));
-    pill.firstChild.textContent = (C.guestTitle || "الفاضل") + " / ";
+    $(".to-label", pill).textContent = (C.guestTitle || "إلى /") + " ";
     pill.classList.remove("pending");
     pill.style.display = currentName ? "" : "none";
   }
@@ -44,7 +43,8 @@
   (C.schedule || []).forEach((it) => {
     const d = document.createElement("div");
     d.className = "sched";
-    d.innerHTML = `<b>${esc(it.label)}</b><span>${esc(it.time)}</span>`;
+    // first item is the headline (الاستقبال / 8:00 مساءً), the rest are one quiet line each (العشاء 10:30 مساءً)
+    d.innerHTML = schedEl.querySelector(".sched") ? `<small>${esc(it.label)} ${esc(it.time)}</small>` : `<b>${esc(it.label)}</b><span>${esc(it.time)}</span>`;
     schedEl.appendChild(d);
   });
   if (!(C.schedule || []).length) schedEl.style.display = "none";
@@ -58,7 +58,7 @@
   if (hijri) $("#dHijri").textContent = hijri.replace(/\s*هـ$/, "") + "هـ"; else $("#dHijri").style.display = "none";
   const mapLink = $("#mapLink");
   if (C.mapUrl) mapLink.href = C.mapUrl; else { mapLink.removeAttribute("href"); $(".map-hint").style.display = "none"; }
-  if (C.background) $(".bg").style.backgroundImage = `url("${C.background}")`;
+
   document.title = `دعوة زفاف | ${C.groom}`;
 
   /* ---------------- image layers ---------------- */
@@ -108,6 +108,7 @@
     });
   }, { root: pagesEl, threshold: 0.4 });
   sections.forEach((s) => io.observe(s));
+
   $$("[data-next]").forEach((btn) => btn.addEventListener("click", () => {
     const next = btn.closest(".page").nextElementSibling;
     if (next) next.scrollIntoView({ behavior: "smooth" });
@@ -152,151 +153,193 @@
     }
   }
 
-  /* ---------------- RSVP slider ---------------- */
-  const PHRASES = {
-    0: "للأسف… لن أتمكّن من الحضور",
-    10: "احتمال ضعيف… لكن القلب حاضر",
-    20: "صعبة… لكنّي لن أقول لا",
-    30: "سأحاول قدر استطاعتي",
-    40: "الظروف تحكم… وسأبذل جهدي",
-    50: "بين بين… والخيرة فيما اختاره الله",
-    60: "أميل إلى الحضور",
-    70: "على الأغلب سأكون هناك",
-    80: "شبه مؤكد… احجزوا لي مكاناً",
-    90: "لن يمنعني إلا ظرفٌ قاهر",
-    100: "بإذن الله، سأكون حاضراً",
-  };
-  const range = $("#chance"), pctEl = $("#pct"), phraseEl = $("#phrase"), gFill = $("#gFill");
-  const CIRC = 2 * Math.PI * 52;
-  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  let lastV = null;
-  function updateMeter() {
-    const v = +range.value;
-    range.style.setProperty("--p", v + "%");
-    pctEl.textContent = pctText(v);
-    phraseEl.textContent = PHRASES[v] || "";
-    gFill.style.strokeDashoffset = String(CIRC * (1 - Math.max(v, 1) / 100));
-    // muted stone -> white -> soft green
-    const c = v < 60 ? mix([200, 196, 186], [255, 255, 255], v / 60) : mix([255, 255, 255], [178, 232, 196], (v - 60) / 40);
-    gFill.style.stroke = pctEl.style.color = `rgb(${c})`;
-    if (lastV !== null && lastV !== v && navigator.vibrate) navigator.vibrate(6);
-    lastV = v;
+  /* ---------------- RSVP: two choices ---------------- */
+  const STATUSES = ["confirmed", "declined"];
+  // older answers: 100% → confirmed, 0% → declined; "tentative" / 1..99% → not decided (the form is shown again)
+  function toStatus(x) {
+    if (STATUSES.includes(x)) return x;
+    if (x === "" || x == null || isNaN(+x)) return "";
+    const v = +x;
+    return v <= 0 ? "declined" : v >= 100 ? "confirmed" : "";
   }
-  range.addEventListener("input", updateMeter);
 
-  /* ---------------- letters ---------------- */
-  function letterFor(v) {
-    const n = currentName ? `<strong>${esc(currentName)}</strong>، ` : "";
-    const when = `${weekday} ${dateLong}`;
-    const first = (C.schedule || [])[0];
-    const at = [first ? `${first.label} ${first.time}` : "", C.venue ? "في " + C.venue : "", C.city].filter(Boolean).join("، ");
-    if (v === 0) return {
-      eyebrow: "وصلنا ردّكم",
-      title: "عذركم مقبول",
-      body: [
-        `${n}نتفهّم تماماً أن الظروف لا تسير دائماً كما نحب، ولا عتب على المحب.`,
-        "سنفتقد وجودكم بيننا تلك الليلة، ودعواتكم الصادقة تصلنا أينما كنتم، وهي خير هدية.",
-        "وإن تغيّرت الظروف، فمكانكم محفوظ والباب مفتوح حتى آخر لحظة.",
-      ],
-    };
-    if (v <= 40) return {
-      eyebrow: "رسالة خاصة",
-      title: "نرجو أن نراكم",
-      body: [
-        `${n}شكراً لصراحتكم، فهي من المحبة.`,
-        `نعلم أن الأمر غير مؤكّد بعد (${pctText(v)})، ويبقى الأمل كبيراً، فالمناسبة لا تكتمل إلا بأهلها.`,
-        `مكانكم محفوظ، ونسأل الله أن ييسّر لكم الحضور ${when}.`,
-      ],
-    };
-    if (v <= 60) return {
-      eyebrow: "رسالة خاصة",
-      title: "نصف الطريق",
-      body: [
-        `${n}يسعدنا أن احتمال حضوركم ${pctText(v)}… والنصف الآخر نتركه للدعاء.`,
-        "تلك الليلة تعني لنا الكثير، ووجودكم فيها له قيمة لا تُقدّر.",
-        `نترقّبكم ${when}${at ? "، " + at : ""}.`,
-      ],
-    };
-    if (v < 100) return {
-      eyebrow: "رسالة خاصة",
-      title: "بانتظاركم",
-      body: [
-        `${n}خبرٌ يسرّنا، وحضوركم المرتقب يزيد المناسبة بهجةً وقدراً.`,
-        "نسأل الله أن ييسّر أموركم ويجمعنا بكم على خيرٍ وفرح.",
-        `موعدنا ${when}${at ? "، " + at : ""}.`,
-      ],
-    };
-    return {
-      eyebrow: "رسالة خاصة",
-      title: "حيّاكم الله",
-      body: [
-        `${n}حضوركم شرفٌ لنا، وشكراً لأنكم اخترتم أن تكونوا معنا في هذه المناسبة.`,
-        "المجلس مجلسكم، والليلة تكتمل بوجود أهل الطيب والوفاء.",
-        `نراكم ${when}${at ? "، " + at : ""}.`,
-      ],
-    };
+  const sendBtn = $("#sendBtn"), errEl = $("#rsvpError");
+  const options = $$(".choice");
+  let selected = "";
+  function select(status) {
+    selected = STATUSES.includes(status) ? status : "";
+    options.forEach((o) => {
+      const on = o.dataset.status === selected;
+      o.classList.toggle("on", on);
+      o.setAttribute("aria-checked", on ? "true" : "false");
+      o.tabIndex = on || (!selected && o === options[0]) ? 0 : -1;
+    });
+    sendBtn.disabled = !selected;
+    errEl.hidden = true;
   }
+  options.forEach((o, i) => {
+    o.addEventListener("click", () => select(o.dataset.status));
+    o.addEventListener("keydown", (e) => {   // radio-group keyboard support
+      const k = e.key;
+      if (k === " " || k === "Enter") { e.preventDefault(); select(o.dataset.status); return; }
+      const dir = k === "ArrowDown" || k === "ArrowLeft" ? 1 : k === "ArrowUp" || k === "ArrowRight" ? -1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      const next = options[(i + dir + options.length) % options.length];
+      select(next.dataset.status); next.focus();
+    });
+  });
+
+  /* ---------------- messages after replying ---------------- */
+  const first = (C.schedule || [])[0];
+  const WHEN = `${weekday} ${dateLong}`;
+  const DETAILS = [first ? `${first.label} الساعة ${first.time}` : "", [C.venue, C.city].filter(Boolean).join(" – ")].filter(Boolean).join("، ");
+  const MESSAGES = {
+    confirmed: { eyebrow: "تم تسجيل ردكم", title: "حيّاكم الله",
+      body: ["يسعدنا تشريفكم ومشاركتكم فرحتنا، ونسأل الله أن يجمعنا بكم على خير."], details: true },
+    declined: { eyebrow: "تم تسجيل ردكم", title: "لكم خالص التقدير",
+      body: ["نقدّر اعتذاركم، ونشكر لكم تفضلكم بالرد، سائلين الله أن يجمعنا بكم في مناسبات الخير والأفراح."], details: false },
+  };
+  $("#lWhen").textContent = WHEN;
+  $("#lDetails").textContent = DETAILS;
 
   const form = $("#rsvpForm"), letter = $("#letter"), card = $("#rsvpCard");
-  function showLetter(v, animate) {
-    const L = letterFor(v);
+  let shownStatus = "";
+  function showLetter(status, animate) {
+    const L = MESSAGES[status];
+    if (!L) return;
+    shownStatus = status;
+    letter.dataset.status = status;
     $("#lEyebrow").textContent = L.eyebrow;
     $("#lTitle").textContent = L.title;
-    $("#lBody").innerHTML = L.body.map((p) => `<p>${p}</p>`).join("");
-    $$(".letter-body p", letter).forEach((p, i) => (p.style.transitionDelay = 0.2 + i * 0.3 + "s"));
-    $(".sign", letter).style.transitionDelay = 0.2 + L.body.length * 0.3 + "s";
+    const nameEl = $("#lName");
+    nameEl.textContent = currentName;
+    nameEl.hidden = !currentName;                 // no name → element removed from layout
+    $("#lBody").innerHTML = L.body.map((p) => `<p>${esc(p)}</p>`).join("");
+    $("#lEvent").hidden = !L.details;
+    let delay = 0.2;
+    $$(".l-anim", letter).forEach((el) => { if (!el.hidden) { el.style.transitionDelay = delay + "s"; delay += 0.18; } });
+    $$(".letter-body p", letter).forEach((p) => { p.style.transitionDelay = delay + "s"; delay += 0.25; });
+    $$(".l-after", letter).forEach((el) => { el.style.transitionDelay = delay + "s"; delay += 0.18; });
     letter.classList.remove("show");
     form.hidden = true;
     letter.hidden = false;
     requestAnimationFrame(() => setTimeout(() => letter.classList.add("show"), animate ? 60 : 0));
     if (animate) card.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-
-  /* ---------------- submit ---------------- */
-  const sendBtn = $("#sendBtn");
-  sendBtn.addEventListener("click", async () => {
-    const v = +range.value;
-    sendBtn.disabled = true;
-    sendBtn.textContent = "جارٍ الإرسال…";
-    safe(() => localStorage.setItem(storeKey, JSON.stringify({ v, t: Date.now() })));
-    await api({ action: "reply", chance: String(v) });
-    sendBtn.disabled = false;
-    sendBtn.textContent = "تحديث الرد";
-    showLetter(v, true);
-  });
-  $("#editBtn").addEventListener("click", () => {
+  function showForm() {
     letter.hidden = true;
     form.hidden = false;
-  });
-
-  /* restore previous answer */
-  const saved = safe(() => JSON.parse(localStorage.getItem(storeKey) || "null"));
-  if (saved && typeof saved.v === "number") {
-    range.value = saved.v;
-    sendBtn.textContent = "تحديث الرد";
-    showLetter(saved.v, false);
+    select(shownStatus || selected);           // pre-select the saved answer
   }
-  updateMeter();
+
+  /* ---------------- submit (message shows only after the sheet confirms the save) ---------------- */
+  const saveLocal = (status) => safe(() => localStorage.setItem(storeKey, JSON.stringify({ s: status, t: Date.now() })));
+  sendBtn.addEventListener("click", async () => {
+    if (!selected) return;
+    const status = selected;
+    sendBtn.disabled = true;
+    sendBtn.textContent = "جارٍ الإرسال…";
+    errEl.hidden = true;
+    let ok;
+    if (!C.sheetApi) ok = true;                  // no sheet connected (local preview): nothing to save remotely
+    else if (!guestId) ok = false;               // link without a guest code cannot be recorded
+    else { const res = await api({ action: "reply", status }); ok = !!(res && res.ok && res.status === status); }
+    sendBtn.disabled = false;
+    if (!ok) {
+      sendBtn.textContent = shownStatus ? "تحديث الرد" : "إرسال الرد";
+      errEl.hidden = false;
+      return;
+    }
+    saveLocal(status);
+    sendBtn.textContent = "تحديث الرد";
+    showLetter(status, true);
+  });
+  $("#editBtn").addEventListener("click", showForm);
+
+  /* ---------------- add to calendar ---------------- */
+  // iPhone / iPad / Mac → .ics (opens the Calendar "add event" sheet); Android & others → Google Calendar
+  const start = new Date(C.dateISO);
+  const end = new Date(start.getTime() + (C.durationHours || 4) * 3600e3);
+  const stamp = (dt) => dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const calTitle = C.calendarTitle || `حفل زفاف ${C.groom || ""}`.trim();
+  const calPlace = [C.venue, C.city].filter(Boolean).join("، ");
+  const calNotes = [(C.schedule || []).map((it) => `${it.label} ${it.time}`).join(" — "), C.mapUrl ? `الموقع: ${C.mapUrl}` : ""].filter(Boolean).join("\n");
+  function icsText() {
+    const escI = (t) => String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+    const enc = new TextEncoder();
+    const fold = (line) => {                       // RFC 5545: max 75 octets per line
+      const out = []; let cur = "", n = 0;
+      for (const ch of line) {
+        const b = enc.encode(ch).length;
+        if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; n = 0; }
+        cur += ch; n += b;
+      }
+      out.push(cur);
+      return out.join("\r\n ");
+    };
+    return [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//wedding-invitation//AR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:wedding-${stamp(start)}@invitation`, `DTSTAMP:${stamp(new Date())}`,
+      `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
+      `SUMMARY:${escI(calTitle)}`, `LOCATION:${escI(calPlace)}`, `DESCRIPTION:${escI(calNotes)}`,
+      C.mapUrl ? `URL:${C.mapUrl}` : "",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(calTitle)}`, "TRIGGER:-P1D", "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escI(calTitle)}`, "TRIGGER:-PT3H", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR",
+    ].filter(Boolean).map(fold).join("\r\n") + "\r\n";
+  }
+  const googleCalUrl = () => "https://calendar.google.com/calendar/render?" + new URLSearchParams({
+    action: "TEMPLATE", text: calTitle, dates: `${stamp(start)}/${stamp(end)}`, location: calPlace, details: calNotes,
+  });
+  const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  $("#calBtn").addEventListener("click", () => {
+    if (!isApple) { window.open(googleCalUrl(), "_blank", "noopener"); return; }
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) {
+      location.href = "wedding.ics";              // a real file: iOS (also inside WhatsApp) opens the Calendar "add event" sheet
+    } else {
+      downloadIcs();
+    }
+  });
+  function downloadIcs() {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([icsText()], { type: "text/calendar;charset=utf-8" })), download: "wedding.ics" });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  // after changing the date/venue: open the site with ?make-ics to download a fresh wedding.ics, then replace the file
+  if (params.has("make-ics")) setTimeout(downloadIcs, 500);
+  window.__ics = icsText; window.__gcal = googleCalUrl;
+
+  /* restore a previous answer from this device (sheet answer below takes priority) */
+  const saved = safe(() => JSON.parse(localStorage.getItem(storeKey) || "null"));
+  const savedStatus = saved ? toStatus(saved.s != null ? saved.s : saved.v) : "";
+  select("");
+  if (savedStatus) {
+    selected = savedStatus;
+    sendBtn.textContent = "تحديث الرد";
+    showLetter(savedStatus, false);
+  }
 
   /* ---------------- load guest from the sheet + count the open ---------------- */
   if (guestId && C.sheetApi) {
     const k = "wedding-opened:" + guestId;
-    const first = !safe(() => sessionStorage.getItem(k));   // count once per visit, not on every refresh
-    api({ action: first ? "open" : "guest" }).then((res) => {
+    const firstVisit = !safe(() => sessionStorage.getItem(k));   // count once per visit, not on every refresh
+    api({ action: firstVisit ? "open" : "guest" }).then((res) => {
       if (!res || !res.ok) {
         dbg(res ? "code not found in column A of the Guests sheet" : "could not reach the sheet");
         if (!guestName) setGuest("");
         return;
       }
-      if (first) safe(() => sessionStorage.setItem(k, "1"));
+      if (firstVisit) safe(() => sessionStorage.setItem(k, "1"));
       if (res.name) setGuest(res.name);          // the sheet is the source of truth for the name
-      // answered before on another device? show their letter
-      if (!saved && res.chance !== "" && res.chance != null && !isNaN(+res.chance)) {
-        range.value = +res.chance; updateMeter();
+      const sheetStatus = toStatus(res.status != null && res.status !== "" ? res.status : res.chance);
+      if (sheetStatus) {
+        saveLocal(sheetStatus);
+        selected = sheetStatus;
         sendBtn.textContent = "تحديث الرد";
-        showLetter(+res.chance, false);
-      } else if (saved && !letter.hidden) {
-        showLetter(saved.v, false);   // refresh letter with the real name
+        if (form.hidden || !letter.hidden || !savedStatus) showLetter(sheetStatus, false);
+      } else if (!letter.hidden && shownStatus) {
+        showLetter(shownStatus, false);          // refresh with the real name
       }
     });
   }

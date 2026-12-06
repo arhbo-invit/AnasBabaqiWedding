@@ -3,11 +3,11 @@
  * ------------------------------------------------------------------
  * - زر "إنشاء الروابط" يعطي كل ضيف رمزاً ورابطاً خاصاً (?g=رمز) ورابط واتساب جاهز
  * - الموقع يقرأ اسم الضيف من الشيت بالرمز فيظهر "الفاضل / الاسم"
- * - يُسجَّل تلقائياً: هل فتح الدعوة؟ عدد مرات الفتح، أول/آخر فتح، احتمال الحضور %
+ * - يُسجَّل تلقائياً: هل فتح الدعوة؟ عدد مرات الفتح، أول/آخر فتح، حالة الحضور (سيحضر / لم يتأكد بعد / معتذر)
  *
  * التركيب:
  * 1) ملف الشيت ← Extensions ← Apps Script ← الصق هذا الملف كاملاً ← عدّل الإعدادات بالأسفل ← احفظ
- * 2) شغّل الدالة setup مرة واحدة (تنشئ ورقة Guests وورقة Summary)
+ * 2) شغّل الدالة setup مرة واحدة (تنشئ/تحدّث ورقة Guests وورقة Summary وترحّل الردود القديمة)
  * 3) Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone
  * 4) انسخ رابط /exec وضعه في config.js داخل sheetApi
  * 5) اكتب الأسماء في العمود B والجوال في C ← من قائمة "الزفاف" اختر "إنشاء الروابط"
@@ -26,11 +26,25 @@ const MESSAGE = "السلام عليكم {name}،\nنتشرّف بدعوتكم �
 // أعمدة ورقة Guests
 const HEADERS = ["الرمز", "الاسم", "الجوال", "رابط الدعوة", "إرسال واتساب",
                  "فتح الدعوة؟", "عدد مرات الفتح", "أول فتح", "آخر فتح",
-                 "احتمال الحضور %", "التصنيف", "وقت الرد"];
+                 "حالة الحضور", "رمز الحالة", "وقت الرد"];
 const C_TOKEN = 1, C_NAME = 2, C_PHONE = 3, C_LINK = 4, C_WA = 5,
       C_OPENED = 6, C_COUNT = 7, C_FIRST = 8, C_LAST = 9,
-      C_CHANCE = 10, C_LABEL = 11, C_ANSWERED = 12;
+      C_STATUS_AR = 10, C_STATUS = 11, C_ANSWERED = 12;
 const OPENED_YES = "✅ نعم", OPENED_NO = "لا";
+
+// حالات الحضور الثلاث: الرمز التقني ← النص في الشيت
+const STATUS_AR = { confirmed: "سيحضر", tentative: "لم يتأكد بعد", declined: "معتذر" };
+
+// يحوّل أي قيمة قديمة أو جديدة إلى رمز الحالة:
+// رمز جديد كما هو | نص عربي | نسبة قديمة: 0 → declined ، 1..99 → tentative ، 100 → confirmed
+function toStatus_(code, ar) {
+  if (STATUS_AR[code]) return code;
+  for (const k in STATUS_AR) if (STATUS_AR[k] === ar) return k;
+  if (ar === "" || ar == null) return "";
+  const v = Number(String(ar).replace("%", ""));
+  if (isNaN(v)) return "";
+  return v <= 0 ? "declined" : v >= 100 ? "confirmed" : "tentative";
+}
 
 function sh_() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
 
@@ -38,24 +52,45 @@ function sh_() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
 function setup() {
   const ss = SpreadsheetApp.getActive();
   const s = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET);
+  migrate_(s);                                  // ترحيل الردود القديمة (النسب) قبل تغيير العناوين
   s.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight("bold");
   s.setFrozenRows(1); s.setRightToLeft(true);
 
   const t = ss.getSheetByName("Summary") || ss.insertSheet("Summary");
   t.clear(); t.setRightToLeft(true);
+  const K = "Guests!K2:K";
   t.getRange("A1:B9").setValues([
     ["إجمالي المدعوين", "=COUNTA(Guests!B2:B)"],
     ["فتحوا الدعوة", '=COUNTIF(Guests!F2:F,"' + OPENED_YES + '")'],
     ["لم يفتحوا بعد", "=B1-B2"],
     ["نسبة الفتح", "=IFERROR(B2/B1,0)"],
-    ["أرسلوا رداً", "=COUNT(Guests!J2:J)"],
-    ["مؤكد (100%)", "=COUNTIF(Guests!J2:J,100)"],
-    ["على الأغلب (70–90%)", '=COUNTIFS(Guests!J2:J,">=70",Guests!J2:J,"<100")'],
-    ["لن يحضر (0%)", "=COUNTIF(Guests!J2:J,0)"],
-    ["العدد المتوقع للحضور", "=ROUND(SUM(Guests!J2:J)/100)"],
+    ["أرسلوا رداً", "=B6+B7+B8"],
+    ["سيحضر", '=COUNTIF(' + K + ',"confirmed")'],
+    ["لم يتأكد بعد", '=COUNTIF(' + K + ',"tentative")'],
+    ["معتذر", '=COUNTIF(' + K + ',"declined")'],
+    ["لم يرد بعد", "=B1-B5"],
   ]);
   t.getRange("B4").setNumberFormat("0%");
   t.getRange("A1:A9").setFontWeight("bold"); t.setColumnWidth(1, 220);
+}
+
+/* ---------- ترحيل الردود القديمة المسجلة بالنسب (لا يحذف أي رد) ---------- */
+function migrateOldReplies() {
+  const n = migrate_(sh_());
+  SpreadsheetApp.getUi().alert(n ? "تم ترحيل " + n + " رد قديم إلى الحالات الثلاث." : "لا توجد ردود قديمة تحتاج ترحيل.");
+}
+function migrate_(s) {
+  if (!s || s.getLastRow() < 2) return 0;
+  const rng = s.getRange(2, C_STATUS_AR, s.getLastRow() - 1, 2), v = rng.getValues();
+  let changed = 0;
+  v.forEach((r) => {
+    if (STATUS_AR[r[1]] && r[0] === STATUS_AR[r[1]]) return;   // already in the new format
+    const st = toStatus_(r[1], r[0]);
+    if (!st) return;                                           // no reply yet
+    r[0] = STATUS_AR[st]; r[1] = st; changed++;
+  });
+  if (changed) rng.setValues(v);
+  return changed;
 }
 
 /* ---------- قائمة "الزفاف" أعلى الشيت ---------- */
@@ -63,6 +98,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu("الزفاف")
     .addItem("إنشاء الروابط للضيوف الجدد", "generate")
     .addItem("إعادة إنشاء كل الروابط (بعد تغيير رابط الموقع)", "regenerateAll")
+    .addItem("ترحيل الردود القديمة (النسب) للحالات الثلاث", "migrateOldReplies")
     .addToUi();
 }
 
@@ -139,11 +175,9 @@ function out_(o) {
   if (CALLBACK_) return ContentService.createTextOutput(CALLBACK_ + "(" + JSON.stringify(o) + ")").setMimeType(ContentService.MimeType.JAVASCRIPT);
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
-function label_(v) { return v === 0 ? "لن يحضر" : v <= 40 ? "مستبعد" : v <= 60 ? "غير متأكد" : v < 100 ? "على الأغلب" : "مؤكد"; }
-
-// action=guest : يرجع اسم الضيف فقط
-// action=open  : يرجع الاسم + يسجّل فتح الدعوة
-// action=reply : يسجّل احتمال الحضور (chance = 0..100)
+// action=guest : يرجع اسم الضيف وحالته
+// action=open  : مثل guest + يسجّل فتح الدعوة
+// action=reply : يسجّل الحالة status = confirmed | tentative | declined (يحدّث نفس السطر ولا يكرر الضيف)
 function doGet(e) {
   const p = (e && e.parameter) || {};
   CALLBACK_ = /^[A-Za-z_$][\w$]{0,40}$/.test(p.callback || "") ? p.callback : "";
@@ -159,12 +193,14 @@ function doGet(e) {
     };
     if (p.action === "open") markOpen();
     if (p.action === "reply") {
-      const v = Math.max(0, Math.min(100, Math.round(Number(p.chance)) || 0));
-      s.getRange(row, C_CHANCE, 1, 3).setValues([[v, label_(v), now]]);
+      const st = STATUS_AR[p.status] ? p.status : (p.chance != null ? toStatus_("", p.chance) : "");
+      if (!st) return out_({ ok: false, error: "invalid status" });
+      s.getRange(row, C_STATUS_AR, 1, 3).setValues([[STATUS_AR[st], st, now]]);
       if (r[C_OPENED - 1] !== OPENED_YES) markOpen();
-      return out_({ ok: true, chance: v });
+      SpreadsheetApp.flush();                    // make sure it is saved before confirming to the site
+      return out_({ ok: true, status: st });
     }
-    return out_({ ok: true, name: r[C_NAME - 1], chance: r[C_CHANCE - 1] === "" ? "" : Number(r[C_CHANCE - 1]) });
+    return out_({ ok: true, name: r[C_NAME - 1], status: toStatus_(r[C_STATUS - 1], r[C_STATUS_AR - 1]) });
   } finally {
     lock.releaseLock();
   }

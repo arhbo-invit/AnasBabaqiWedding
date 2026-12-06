@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دعوة زفاف | أنس خالد بابقي</title>
 <meta name="description" content="نتشرّف بدعوتكم لحضور حفل زفاف أنس خالد بابقي — السبت 26 ديسمبر 2026، قاعة لافيورا، الرياض">
-<meta name="theme-color" content="#86837C">
+<meta name="theme-color" content="#f3f1ef">
 
 <!-- ===== معاينة واتساب (WhatsApp link preview) =====
      واتساب لا يشغّل الجافاسكربت، لذلك هذه القيم مكتوبة هنا مباشرة.
@@ -26,9 +26,9 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="images/bg.webp">
-<link rel="stylesheet" href="styles.css?v=5">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="images/marble.webp">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <div class="app" id="app">
@@ -40,14 +40,12 @@
     <section class="page" id="p-invite" data-layers="invite">
       <div class="layers layers-back"></div>
       <div class="page-inner center">
-        <p class="guest-pill reveal" id="guestPill">الفاضل / <strong data-guest></strong></p>
+        <p class="card-title reveal" data-bind="cardTitle"></p>
+        <p class="to-line reveal" id="guestPill"><span class="to-label"></span><span class="to-name" data-guest></span></p>
 
-        <p class="basmala reveal">بسم الله الرحمن الرحيم</p>
+        <div class="mini-rule reveal"></div>
+
         <p class="lead reveal" data-bind="inviteIntro"></p>
-        <h1 class="groom reveal" data-bind="groom"></h1>
-        <p class="lead soft reveal" data-bind="inviteBody"></p>
-
-        <div class="rule reveal"></div>
 
         <div class="facts reveal">
           <div class="fact">
@@ -68,45 +66,65 @@
         </div>
 
         <p class="closing reveal" data-bind="closing"></p>
+        <div class="mini-rule reveal"></div>
+        <p class="host reveal"><span class="host-label" data-bind="hostLabel"></span> <span class="host-name" data-bind="groom"></span></p>
       </div>
       <div class="layers layers-front"></div>
       <button class="next-hint" data-next aria-label="الصفحة التالية"><span>تأكيد الحضور</span><i></i></button>
     </section>
 
-    <!-- ============ ٢. مؤشر الحضور + الرسالة ============ -->
+    <!-- ============ ٢. تأكيد الحضور + الرسالة ============ -->
     <section class="page" id="p-rsvp" data-layers="rsvp">
       <div class="layers layers-back"></div>
       <div class="page-inner center">
-        <p class="eyebrow reveal">تشريف لا تكليف</p>
-        <h2 class="title reveal">ما احتمال حضورك؟</h2>
+        <p class="eyebrow reveal">تشريفكم يسعدنا</p>
+        <h2 class="title reveal">تأكيد الحضور</h2>
+
+        <!-- icon set (one style for both states) -->
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+          <symbol id="ic-confirmed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.4l2.6 2.6 5-5.4"/></symbol>
+          <symbol id="ic-declined" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12.5" rx="2.2"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></symbol>
+        </svg>
 
         <div class="glass rsvp reveal" id="rsvpCard">
           <!-- النموذج -->
           <div class="rsvp-form" id="rsvpForm">
-            <p class="sub">حرّك المؤشر حسب احتمال حضورك</p>
-            <div class="gauge">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="g-track" cx="60" cy="60" r="52"/>
-                <circle class="g-fill" id="gFill" cx="60" cy="60" r="52"/>
-              </svg>
-              <div class="pct" id="pct">50%</div>
+            <p class="sub">نأمل التكرم بتحديد إمكانية حضوركم</p>
+            <div class="choices" role="radiogroup" aria-label="تأكيد الحضور">
+              <button type="button" class="choice" role="radio" aria-checked="false" data-status="confirmed">
+                <svg class="ic" aria-hidden="true"><use href="#ic-confirmed"/></svg>
+                <span>سأحضر بإذن الله</span><i class="mark" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="choice" role="radio" aria-checked="false" data-status="declined">
+                <svg class="ic" aria-hidden="true"><use href="#ic-declined"/></svg>
+                <span>أعتذر عن الحضور</span><i class="mark" aria-hidden="true"></i>
+              </button>
             </div>
-            <div class="phrase" id="phrase"></div>
-            <div class="slider-wrap">
-              <input type="range" id="chance" min="0" max="100" step="10" value="50" dir="ltr" aria-label="احتمال الحضور">
-              <div class="scale" dir="ltr"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-            </div>
-            <button class="btn primary" id="sendBtn">إرسال الرد</button>
+            <button class="btn primary" id="sendBtn" disabled>إرسال الرد</button>
+            <p class="rsvp-error" id="rsvpError" role="alert" hidden>تعذّر إرسال الرد، يرجى المحاولة مرة أخرى</p>
           </div>
 
           <!-- الرسالة بعد الإرسال -->
           <article class="letter" id="letter" hidden>
-            <p class="eyebrow" id="lEyebrow"></p>
-            <h3 class="letter-title" id="lTitle"></h3>
-            <div class="rule"></div>
+            <span class="l-icon l-anim" aria-hidden="true">
+              <svg data-for="confirmed"><use href="#ic-confirmed"/></svg>
+              <svg data-for="declined"><use href="#ic-declined"/></svg>
+            </span>
+            <p class="eyebrow l-anim" id="lEyebrow"></p>
+            <h3 class="letter-title l-anim" id="lTitle"></h3>
+            <div class="rule l-anim"></div>
+            <p class="l-name l-anim" id="lName" hidden></p>
             <div class="letter-body" id="lBody"></div>
-            <p class="sign"><span>ولكم المودة والدعوة والدعاء</span><br><b class="sign-name" data-bind="groom"></b></p>
-            <button class="btn link" id="editBtn">تعديل إجابتي</button>
+            <div class="l-event l-after" id="lEvent" hidden>
+              <div class="ev-row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="lWhen"></span></div>
+              <div class="ev-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span id="lDetails"></span></div>
+              <button type="button" class="btn cal-btn" id="calBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>
+                <span>إضافة إلى التقويم</span>
+              </button>
+            </div>
+            <p class="sign l-after"><span>مع خالص التقدير</span><br><b class="sign-name" data-bind="groom"></b></p>
+            <button class="btn link l-after" id="editBtn">تعديل الرد</button>
           </article>
         </div>
       </div>
@@ -119,7 +137,8 @@
   <audio id="music" loop preload="none"></audio>
 </div>
 
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=11"></script>
+<script src="scene.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
