@@ -24,7 +24,12 @@
   const weekday = fmt({ weekday: "long" });
   const month = fmt({ month: "long" });
   const dateLong = `${num(d)} ${month} ${num(y)}`;
-  const hijri = C.showHijri ? safe(() => new Intl.DateTimeFormat(C.arabicDigits ? "ar-SA-u-ca-islamic-umalqura" : "ar-SA-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(noonUTC)) : "";
+  // "17 رجب، 1448 هـ"
+  const hijri = C.showHijri ? safe(() => {
+    const parts = new Intl.DateTimeFormat(C.arabicDigits ? "ar-SA-u-ca-islamic-umalqura" : "ar-SA-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).formatToParts(noonUTC);
+    const get = (t) => (parts.find((x) => x.type === t) || {}).value || "";
+    return `${get("day")} ${get("month")}، ${get("year")} هـ`;
+  }) : "";
 
   /* ---------------- fill text ---------------- */
   const pill = $("#guestPill");
@@ -40,13 +45,15 @@
 
   // schedule (reception, dinner, ...)
   const schedEl = $("#schedule");
+  // the column title is "جدول المناسبة", then one line per item: "الاستقبال 8:00 م"
   (C.schedule || []).forEach((it) => {
-    const d = document.createElement("div");
+    const d = document.createElement("span");
     d.className = "sched";
-    // first item is the headline (الاستقبال / 8:00 مساءً), the rest are one quiet line each (العشاء 10:30 مساءً)
-    d.innerHTML = schedEl.querySelector(".sched") ? `<small>${esc(it.label)} ${esc(it.time)}</small>` : `<b>${esc(it.label)}</b><span>${esc(it.time)}</span>`;
+    d.textContent = `${it.label} ${it.time}`;
     schedEl.appendChild(d);
   });
+  if (C.hostName == null) C.hostName = C.groom;
+  if (C.cityLine == null) C.cityLine = C.city;
   if (!(C.schedule || []).length) schedEl.style.display = "none";
   $$("[data-bind]").forEach((el) => {
     const v = C[el.dataset.bind];
@@ -55,7 +62,7 @@
   });
   $("#dWeekday").textContent = `يوم ${weekday}`;
   $("#dGreg").textContent = dateLong;
-  if (hijri) $("#dHijri").textContent = hijri.replace(/\s*هـ$/, "") + "هـ"; else $("#dHijri").style.display = "none";
+  if (hijri) $("#dHijri").textContent = hijri; else $("#dHijri").style.display = "none";
   const mapLink = $("#mapLink");
   if (C.mapUrl) mapLink.href = C.mapUrl; else { mapLink.removeAttribute("href"); $(".map-hint").style.display = "none"; }
 

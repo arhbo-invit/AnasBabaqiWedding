@@ -9,26 +9,24 @@
 
 <!-- ===== معاينة واتساب (WhatsApp link preview) =====
      واتساب لا يشغّل الجافاسكربت، لذلك هذه القيم مكتوبة هنا مباشرة.
-     ⚠️ بعد رفع الموقع: غيّر YOUR-SITE-URL إلى رابط موقعك الحقيقي (يجب أن يبدأ بـ https://) -->
+     الروابط هنا تشير إلى موقعك على GitHub Pages -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="دعوة زفاف">
 <meta property="og:title" content="دعوة زفاف | أنس خالد بابقي">
 <meta property="og:description" content="السبت 26 ديسمبر 2026 — قاعة لافيورا، الرياض. اضغط لفتح دعوتك الخاصة">
-<meta property="og:image" content="https://arhbo-invit.github.io/AnasBabaqiWedding/og-image.PNG">
-<meta property="og:image:secure_url" content="https://arhbo-invit.github.io/AnasBabaqiWedding/og-image.PNG">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image" content="https://arhbo-invit.github.io/AnasBabaqiWedding/og-image-4.jpg">
+<meta property="og:image:secure_url" content="https://arhbo-invit.github.io/AnasBabaqiWedding/og-image-4.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="بطاقة دعوة زفاف أنس خالد بابقي">
-<meta property="og:url" content="https://YOUR-SITE-URL/">
+<meta property="og:url" content="https://arhbo-invit.github.io/AnasBabaqiWedding/">
 <meta property="og:locale" content="ar_AR">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="images/marble.webp">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="fonts.css?v=14">
+<link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 <div class="app" id="app">
@@ -43,31 +41,26 @@
         <p class="card-title reveal" data-bind="cardTitle"></p>
         <p class="to-line reveal" id="guestPill"><span class="to-label"></span><span class="to-name" data-guest></span></p>
 
-        <div class="mini-rule reveal"></div>
-
         <p class="lead reveal" data-bind="inviteIntro"></p>
 
         <div class="facts reveal">
           <div class="fact">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path class="dot" d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 16.5h.01M12 16.5h.01"/></svg>
             <b id="dWeekday"></b>
             <span id="dGreg"></span>
-            <small id="dHijri"></small>
+            <span id="dHijri"></span>
           </div>
           <a class="fact" id="mapLink" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
             <b data-bind="venue"></b>
-            <span data-bind="city"></span>
+            <span data-bind="cityLine"></span>
             <small class="map-hint">عرض الموقع</small>
           </a>
           <div class="fact" id="schedule">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+            <b data-bind="scheduleTitle"></b>
           </div>
         </div>
 
         <p class="closing reveal" data-bind="closing"></p>
-        <div class="mini-rule reveal"></div>
-        <p class="host reveal"><span class="host-label" data-bind="hostLabel"></span> <span class="host-name" data-bind="groom"></span></p>
+        <div class="host reveal"><p class="host-label" data-bind="hostLabel"></p><p class="host-name" data-bind="hostName"></p></div>
       </div>
       <div class="layers layers-front"></div>
       <button class="next-hint" data-next aria-label="الصفحة التالية"><span>تأكيد الحضور</span><i></i></button>
@@ -137,8 +130,8 @@
   <audio id="music" loop preload="none"></audio>
 </div>
 
-<script src="config.js?v=11"></script>
-<script src="scene.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="config.js?v=14"></script>
+<script src="scene.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

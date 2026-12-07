@@ -5,14 +5,14 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:wedding-20261226T170000Z@invitation
-DTSTAMP:20261206T154545Z
+DTSTAMP:20261207T133904Z
 DTSTART:20261226T170000Z
 DTEND:20261226T210000Z
 SUMMARY:حفل زفاف أنس خالد بابقي
 LOCATION:قاعة لافيورا، الرياض
-DESCRIPTION:الاستقبال 8:00 مساءً — العشاء 10:30 مس
- اءً\nالموقع: https://maps.google.com/?q=La+Fiora+Hall+Riyadh
-URL:https://maps.google.com/?q=La+Fiora+Hall+Riyadh
+DESCRIPTION:الاستقبال 8:00 م — وقت العشاء 10:00 م\nا
+ لموقع: https://maps.app.goo.gl/QkZPzTQRweAvRUey8
+URL:https://maps.app.goo.gl/QkZPzTQRweAvRUey8
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:حفل زفاف أنس خالد بابقي
